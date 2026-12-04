@@ -24,6 +24,10 @@ jest.mock('../src/services/emailService', () => ({
   sendMeetingInviteEmail: jest.fn().mockResolvedValue(undefined),
   sendPasswordResetEmail: jest.fn().mockResolvedValue(undefined),
 }));
+jest.mock('../src/services/smsService', () => ({
+  __esModule: true,
+  sendSms: jest.fn().mockResolvedValue(true),
+}));
 
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
@@ -31,10 +35,12 @@ import { prismaMock } from './helpers/prismaMock';
 import { makeUser, makeMeetingRequest } from './helpers/fixtures';
 import { geocodeAddress } from '../src/services/geocodingService';
 import { processMeetingRequest } from '../src/services/locationService';
+import { sendSms } from '../src/services/smsService';
 import app from '../src/server';
 
 const mockGeocode = geocodeAddress as jest.Mock;
 const mockProcess = processMeetingRequest as jest.Mock;
+const mockSendSms = sendSms as jest.Mock;
 
 function tokenFor(userId: string, email = 'a@example.com'): string {
   return jwt.sign({ sub: userId, email }, 'test-secret', { algorithm: 'HS256' });
@@ -100,6 +106,42 @@ describe('Meeting Requests API', () => {
         status: 'pending_b_address',
         user_b_contact_type: 'email',
       });
+      assertNoSensitive(res.body);
+    });
+
+    it('sends an initial SMS invite when user_b_contact_type is phone', async () => {
+      mockSendSms.mockClear();
+      prismaMock.user.findUnique.mockResolvedValue(makeUser());
+      mockGeocode.mockResolvedValue({
+        success: true,
+        lat: 37.7749,
+        lng: -122.4194,
+        formatted_address: '1 A St, San Francisco, CA',
+        quality: 'high',
+        coordinates: { lat: 37.7749, lng: -122.4194 },
+      });
+      prismaMock.meetingRequest.create.mockResolvedValue(
+        makeMeetingRequest({
+          userBContactType: 'PHONE' as ReturnType<typeof makeMeetingRequest>['userBContactType'],
+        })
+      );
+
+      const res = await request(app)
+        .post('/api/v1/meeting-requests')
+        .set('Authorization', `Bearer ${tokenFor('user-a-id')}`)
+        .send({
+          address_a: '1 A St',
+          location_type: 'Cafe',
+          user_b_contact_type: 'phone',
+          user_b_contact: '+15551234567',
+        });
+
+      expect(res.status).toBe(201);
+      expect(mockSendSms).toHaveBeenCalledTimes(1);
+      expect(mockSendSms).toHaveBeenCalledWith(
+        '+15551234567',
+        expect.stringContaining('/request/req-1?token=valid-token-b')
+      );
       assertNoSensitive(res.body);
     });
 

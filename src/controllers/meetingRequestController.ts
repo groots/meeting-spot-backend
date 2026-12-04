@@ -82,12 +82,22 @@ export async function createMeetingRequest(
       preferredTimeOfDay,
     });
 
-    // Email invite to User B (only for EMAIL contact type).
+    // Send invite to User B via email or SMS depending on contact type.
     if (contactType === ContactType.EMAIL) {
       try {
         await sendMeetingInviteEmail(user_b_contact, created.requestId, created.tokenB);
       } catch (e) {
         console.error('Failed to send meeting invite email:', e);
+      }
+    } else {
+      try {
+        const inviteUrl = `${env.frontendUrl}/request/${created.requestId}?token=${created.tokenB}`;
+        await sendSms(
+          user_b_contact,
+          `You've been invited to find a meeting spot. Share your location: ${inviteUrl}`
+        );
+      } catch (e) {
+        console.error('Failed to send meeting invite SMS:', e);
       }
     }
 

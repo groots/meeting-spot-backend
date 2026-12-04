@@ -68,6 +68,18 @@ describe('Contacts API gating', () => {
       expect(res.status).toBe(402);
     });
 
+    it('active free-tier subscription does NOT grant premium (402)', async () => {
+      prismaMock.user.findUnique.mockResolvedValue(makeUser());
+      prismaMock.subscription.findMany.mockResolvedValue([
+        makeSubscription({ planId: 'free', status: 'active' }),
+      ]);
+      const res = await request(app)
+        .post('/api/v1/contacts')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ name: 'Bob' });
+      expect(res.status).toBe(402);
+    });
+
     it('premium → 201 created', async () => {
       asPremium();
       prismaMock.contact.create.mockResolvedValue(makeContact());

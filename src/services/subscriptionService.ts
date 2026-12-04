@@ -14,6 +14,11 @@ export function isSubscriptionActive(sub: {
   return sub.currentPeriodEnd.getTime() > Date.now();
 }
 
+export function isPaidPlan(planId: string | null | undefined): boolean {
+  if (!planId) return false;
+  return planId.trim().toLowerCase() !== 'free';
+}
+
 export async function isPremium(userId: string): Promise<boolean> {
   // Dev/test convenience: bypass gating when explicitly enabled (never in prod).
   if (env.premiumBypass && !env.isProduction) {
@@ -21,7 +26,7 @@ export async function isPremium(userId: string): Promise<boolean> {
   }
 
   const subs = await prisma.subscription.findMany({ where: { userId } });
-  return subs.some((s) => isSubscriptionActive(s));
+  return subs.some((s) => isPaidPlan(s.planId) && isSubscriptionActive(s));
 }
 
 // --- Persistence ---
