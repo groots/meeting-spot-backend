@@ -298,6 +298,86 @@ describe('Meeting Requests API', () => {
 
       expect(res.status).toBe(403);
     });
+  });
+
+  describe('GET /api/v1/meeting-requests/:id/status (invite context)', () => {
+    it('returns privacy-safe invite metadata to User B via ?token=', async () => {
+      prismaMock.meetingRequest.findUnique.mockResolvedValue(
+        makeMeetingRequest({
+          locationType: 'Cafe',
+          preferredTimeOfDay: 'evening',
+          selectionMode: 'MUTUAL' as ReturnType<typeof makeMeetingRequest>['selectionMode'],
+        })
+      );
+      prismaMock.user.findUnique.mockResolvedValue(
+        makeUser({ firstName: 'Alex', email: 'alex@example.com' })
+      );
+
+      const res = await request(app).get('/api/v1/meeting-requests/req-1/status?token=valid-token-b');
+
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        request_id: 'req-1',
+        status: 'pending_b_address',
+        location_type: 'Cafe',
+        preferred_time_of_day: 'evening',
+        selection_mode: 'mutual',
+        organizer_first_name: 'Alex',
+      });
+      expect(JSON.stringify(res.body)).not.toContain('alex@example.com');
+      assertNoSensitive(res.body);
+    });
+  });
+
+  describe('GET /api/v1/meeting-requests/:id/invite-link (owner-only)', () => {
+    it('returns shareable invite_url for the authenticated owner', async () => {
+      prismaMock.user.findUnique.mockResolvedValue(makeUser());
+      prismaMock.meetingRequest.findUnique.mockResolvedValue(makeMeetingRequest());
+
+      const res = await request(app)
+        .get('/api/v1/meeting-requests/req-1/invite-link')
+        .set('Authorization', `Bearer ${tokenFor('user-a-id')}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.request_id).toBe('req-1');
+      expect(res.body.invite_url).toContain('/request/req-1?token=valid-token-b');
+    });
+
+    it('rejects unauthenticated callers (401)', async () => {
+      const res = await request(app).get('/api/v1/meeting-requests/req-1/invite-link');
+      expect(res.status).toBe(401);
+    });
+
+    it('rejects non-owners (403)', async () => {
+      prismaMock.user.findUnique.mockResolvedValue(
+        makeUser({ id: 'intruder-id', email: 'intruder@example.com' })
+      );
+      prismaMock.meetingRequest.findUnique.mockResolvedValue(
+        makeMeetingRequest({ userAId: 'user-a-id' })
+      );
+
+      const res = await request(app)
+        .get('/api/v1/meeting-requests/req-1/invite-link')
+        .set('Authorization', `Bearer ${tokenFor('intruder-id', 'intruder@example.com')}`);
+
+      expect(res.status).toBe(403);
+    });
+
+    it('rejects expired requests (400)', async () => {
+      prismaMock.user.findUnique.mockResolvedValue(makeUser());
+      prismaMock.meetingRequest.findUnique.mockResolvedValue(
+        makeMeetingRequest({ expiresAt: new Date(Date.now() - 1000) })
+      );
+
+      const res = await request(app)
+        .get('/api/v1/meeting-requests/req-1/invite-link')
+        .set('Authorization', `Bearer ${tokenFor('user-a-id')}`);
+
+      expect(res.status).toBe(400);
+    });
+  });
+
+  describe('GET /api/v1/meeting-requests/:id/results (cont.)', () => {
 
     it('returns 404 when the request is missing', async () => {
       prismaMock.user.findUnique.mockResolvedValue(makeUser());

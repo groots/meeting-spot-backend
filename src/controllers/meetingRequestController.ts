@@ -225,7 +225,49 @@ export async function getMeetingRequestStatus(
     const isInvitee = meetingRequestService.tokenMatches(request.tokenB, token);
     if (!isOwner && !isInvitee) throw Forbidden('Unauthorized');
 
-    res.status(200).json(meetingRequestService.toStatusDto(request));
+    let organizerFirstName: string | null = null;
+    if (request.userAId) {
+      try {
+        const organizer = await userService.findById(request.userAId);
+        organizerFirstName = organizer?.firstName ?? null;
+      } catch {
+        organizerFirstName = null;
+      }
+    }
+
+    res.status(200).json(meetingRequestService.toStatusDto(request, organizerFirstName));
+  } catch (e) {
+    next(e);
+  }
+}
+
+/**
+ * GET /:id/invite-link — owner only (auth). Returns the shareable invite URL
+ * for User B so the organizer can copy and paste it into any messaging app.
+ */
+export async function getInviteLink(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const userId = req.user?.id;
+    if (!userId) throw Unauthorized('Not authenticated');
+
+    const request = await meetingRequestService.findById(req.params.id);
+    if (!request) throw NotFound('Meeting request not found');
+    if (request.userAId !== userId) throw Forbidden('Unauthorized');
+
+    if (meetingRequestService.isExpired(request)) {
+      throw BadRequest('Meeting request has expired');
+    }
+
+    const inviteUrl = `${env.frontendUrl}/request/${request.requestId}?token=${request.tokenB}`;
+    res.status(200).json({
+      request_id: request.requestId,
+      invite_url: inviteUrl,
+      expires_at: request.expiresAt.toISOString(),
+    });
   } catch (e) {
     next(e);
   }

@@ -8,6 +8,7 @@ import {
   getMeetingRequestStatus,
   respondToMeetingRequest,
   getMeetingRequestResults,
+  getInviteLink,
   resendInvitation,
   chooseMeetingPlace,
   refineSuggestions,
@@ -85,6 +86,7 @@ router.get('/', authenticate, listMeetingRequests);
 router.get('/:id', authenticate, getMeetingRequest);
 router.put('/:id', authenticate, updateMeetingRequest);
 router.delete('/:id', authenticate, deleteMeetingRequest);
+router.get('/:id/invite-link', authenticate, getInviteLink);
 router.post('/:id/resend-invitation', authenticate, resendInvitation);
 
 export default router;

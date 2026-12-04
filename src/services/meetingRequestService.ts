@@ -244,11 +244,20 @@ export function toCreatedDto(request: MeetingRequest): Record<string, unknown> {
   };
 }
 
-/** Status-only DTO for GET /:id/status. */
-export function toStatusDto(request: MeetingRequest): Record<string, unknown> {
+/** Status DTO for GET /:id/status (owner or invitee via tokenB).
+ * Includes privacy-safe invite context so User B knows who invited them and
+ * what kind of meeting it is — never leaks address, coordinates, email, or token. */
+export function toStatusDto(
+  request: MeetingRequest,
+  organizerFirstName?: string | null
+): Record<string, unknown> {
   return {
     request_id: request.requestId,
     status: statusValue(request.status),
+    location_type: request.locationType,
+    preferred_time_of_day: request.preferredTimeOfDay,
+    selection_mode: selectionModeValue(request.selectionMode),
+    organizer_first_name: organizerFirstName ?? null,
     created_at: request.createdAt.toISOString(),
     expires_at: request.expiresAt.toISOString(),
   };
