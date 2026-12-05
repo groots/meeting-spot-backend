@@ -59,6 +59,7 @@ export const env = {
   twilioFromNumber: process.env.TWILIO_FROM_NUMBER || '',
 
   premiumBypass: bool(process.env.PREMIUM_BYPASS, false),
+  disableRateLimit: bool(process.env.DISABLE_RATE_LIMIT, false),
   profilePicturesDir: process.env.PROFILE_PICTURES_DIR || 'uploads/profile-pictures',
 };
 

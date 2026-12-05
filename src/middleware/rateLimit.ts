@@ -23,8 +23,9 @@ const baseOptions: Partial<Options> = {
   windowMs: FIFTEEN_MINUTES,
   standardHeaders: true,
   legacyHeaders: false,
-  // Disable entirely in tests so existing suites aren't rate-limited.
-  skip: () => env.isTest,
+  // Disable in tests, or in non-production environments when explicitly opted in
+  // (e.g. local multi-user E2E harness runs). Never disabled in production.
+  skip: () => env.isTest || (!env.isProduction && env.disableRateLimit),
 };
 
 // Auth-sensitive endpoints (login/register/refresh/reset/verify). Tight cap to
